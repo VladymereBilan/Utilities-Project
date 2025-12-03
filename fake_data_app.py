@@ -1,10 +1,11 @@
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, font
+import tkinter.ttk as ttk
+from tkinter.scrolledtext import ScrolledText
 import sqlite3
 import hashlib
 from faker import Faker
 import requests
-from twilio.rest import Client
 
 # Initialize Faker for generating fake data
 fake = Faker()
@@ -49,26 +50,20 @@ def shorten_url(url):
 
 
 # ----------------------------
-# SEND SMS FUNCTION USING TWILIO
+# SIMULATED LOCAL "SMS" NOTIFICATION
 # ----------------------------
-def send_sms(phone_number, message):
-    try:
-        # Twilio credentials (you need to sign up for Twilio and get these)
-        account_sid = 'your_account_sid'
-        auth_token = 'your_auth_token'
-        client = Client(account_sid, auth_token)
+def simulate_sms(phone_number, message):
+    """Simulate sending an SMS locally.
 
-        # Send SMS
-        message = client.messages.create(
-            body=message,
-            from_='+1234567890',  # Your Twilio number
-            to=phone_number
-        )
+    This does NOT contact any external service. It just shows
+    a popup so you can test the workflow without real SMS/email.
+    """
+    if not phone_number:
+        messagebox.showwarning("Error", "Please enter a phone number.")
+        return
 
-        messagebox.showinfo("Success", "Message sent successfully!")
-    except Exception as e:
-        messagebox.showerror("Error", f"Failed to send SMS: {str(e)}")
-
+    preview = f"To: {phone_number}\n\nMessage:\n{message}"
+    messagebox.showinfo("Simulated SMS", preview)
 
 # ----------------------------
 # MAIN APP CLASS
@@ -77,8 +72,26 @@ class FakeDataApp:
     def __init__(self, root):
         self.root = root
         self.root.title("Fake Data Generator App")
-        self.root.geometry("400x600")
-        self.root.configure(bg="#3A4A6C")
+        # make window a sensible default size and allow resizing
+        self.root.geometry("520x640")
+        self.root.minsize(480, 560)
+
+        # Themed widgets and fonts
+        self.style = ttk.Style(self.root)
+        try:
+            # prefer a modern theme on Windows/Linux if available
+            self.style.theme_use('clam')
+        except Exception:
+            pass
+
+        self.base_font = font.nametofont("TkDefaultFont")
+        self.base_font.configure(size=10)
+        self.header_font = (self.base_font.actual('family'), 16, 'bold')
+        self.title_fg = '#FFFFFF'
+
+        # Main container frame
+        self.container = ttk.Frame(self.root, padding=(16, 12, 16, 12))
+        self.container.pack(fill=tk.BOTH, expand=True)
 
         self.create_login_screen()
 
@@ -88,20 +101,34 @@ class FakeDataApp:
     def create_login_screen(self):
         self.clear_screen()
 
-        tk.Label(self.root, text="Login", font=("Arial", 20, "bold"), bg="#3A4A6C", fg="white").pack(pady=20)
+        # Card frame for login
+        card = ttk.Frame(self.container, padding=20, style='Card.TFrame')
+        card.place(relx=0.5, rely=0.18, anchor='n', relwidth=0.9)
 
-        tk.Label(self.root, text="Username", bg="#3A4A6C", fg="white", font=("Arial", 12)).pack()
-        self.username_entry = tk.Entry(self.root, font=("Arial", 12), bd=2, relief="solid")
-        self.username_entry.pack(pady=10, ipady=5, ipadx=10)
+        header = ttk.Label(card, text='Welcome', font=self.header_font)
+        header.pack(pady=(0, 12))
 
-        tk.Label(self.root, text="Password", bg="#3A4A6C", fg="white", font=("Arial", 12)).pack()
-        self.password_entry = tk.Entry(self.root, show="*", font=("Arial", 12), bd=2, relief="solid")
-        self.password_entry.pack(pady=10, ipady=5, ipadx=10)
+        # Username
+        user_label = ttk.Label(card, text='Username:')
+        user_label.pack(anchor='w')
+        self.username_entry = ttk.Entry(card)
+        self.username_entry.pack(fill='x', pady=6)
 
-        tk.Button(self.root, text="Login", command=self.login, font=("Arial", 12, "bold"), bg="#4CAF50", fg="white",
-                  relief="solid", width=20).pack(pady=15)
-        tk.Button(self.root, text="Register", command=self.register, font=("Arial", 12, "bold"), bg="#FF9800",
-                  fg="white", relief="solid", width=20).pack()
+        # Password
+        pass_label = ttk.Label(card, text='Password:')
+        pass_label.pack(anchor='w')
+        self.password_entry = ttk.Entry(card, show='*')
+        self.password_entry.pack(fill='x', pady=6)
+
+        # Buttons
+        btn_frame = ttk.Frame(card)
+        btn_frame.pack(pady=(12, 0), fill='x')
+
+        login_btn = ttk.Button(btn_frame, text='Login', command=self.login, style='Primary.TButton')
+        login_btn.pack(side='left', expand=True, fill='x', padx=(0, 6))
+
+        register_btn = ttk.Button(btn_frame, text='Register', command=self.register)
+        register_btn.pack(side='left', expand=True, fill='x', padx=(6, 0))
 
     # ------------------------
     # REGISTER FUNCTION
@@ -146,43 +173,61 @@ class FakeDataApp:
     def create_generator_screen(self):
         self.clear_screen()
 
-        tk.Label(self.root, text="Fake Data Generator", font=("Arial", 16, "bold"), bg="#3A4A6C", fg="white").pack(
-            pady=20)
+        # Top title
+        title = ttk.Label(self.container, text='Fake Data Generator', font=self.header_font)
+        title.pack(pady=(6, 12))
 
-        self.output_box = tk.Text(self.root, height=10, width=40, font=("Arial", 12), bd=2, relief="solid")
-        self.output_box.pack(pady=10)
+        # Main content area: controls (left) + output (right)
+        content = ttk.Frame(self.container)
+        content.pack(fill='both', expand=True)
 
-        tk.Button(self.root, text="Generate Fake Person", command=self.generate_fake_person, font=("Arial", 12, "bold"),
-                  bg="#4CAF50", fg="white", relief="solid", width=20).pack(pady=5)
-        tk.Button(self.root, text="Generate Fake Company", command=self.generate_fake_company,
-                  font=("Arial", 12, "bold"), bg="#FF9800", fg="white", relief="solid", width=20).pack(pady=5)
+        controls = ttk.Frame(content)
+        controls.pack(side='left', fill='y', padx=(0, 12), pady=6)
 
-        # URL Shortening Section
-        self.url_label = tk.Label(self.root, text="Enter URL to shorten:", bg="#3A4A6C", fg="white", font=("Arial", 12))
-        self.url_label.pack(pady=5)
+        # Output box (scrollable)
+        self.output_box = ScrolledText(content, width=40, height=18, wrap='word')
+        self.output_box.pack(side='right', fill='both', expand=True)
 
-        self.url_entry = tk.Entry(self.root, font=("Arial", 12), bd=2, relief="solid")
-        self.url_entry.pack(pady=10, ipady=5, ipadx=10)
+        # Generate buttons
+        gen_frame = ttk.LabelFrame(controls, text='Generate')
+        gen_frame.pack(fill='x', pady=6)
 
-        self.short_url_button = tk.Button(self.root, text="Shorten URL", command=self.short_url,
-                                          font=("Arial", 12, "bold"), bg="#FF9800", fg="white", relief="solid",
-                                          width=20)
-        self.short_url_button.pack(pady=5)
+        gen_person = ttk.Button(gen_frame, text='Fake Person', command=self.generate_fake_person, style='Primary.TButton')
+        gen_person.pack(fill='x', pady=6)
 
-        # SMS Section
-        self.sms_label = tk.Label(self.root, text="Enter Phone Number:", bg="#3A4A6C", fg="white", font=("Arial", 12))
-        self.sms_label.pack(pady=5)
+        gen_company = ttk.Button(gen_frame, text='Fake Company', command=self.generate_fake_company)
+        gen_company.pack(fill='x', pady=6)
 
-        self.phone_entry = tk.Entry(self.root, font=("Arial", 12), bd=2, relief="solid")
-        self.phone_entry.pack(pady=10, ipady=5, ipadx=10)
+        # URL Shortening
+        url_frame = ttk.LabelFrame(controls, text='URL Shortener')
+        url_frame.pack(fill='x', pady=6)
 
-        self.sms_button = tk.Button(self.root, text="Send SMS", command=self.send_sms_gui, font=("Arial", 12, "bold"),
-                                    bg="#4CAF50", fg="white", relief="solid", width=20)
-        self.sms_button.pack(pady=5)
+        self.url_entry = ttk.Entry(url_frame)
+        self.url_entry.pack(fill='x', pady=6)
 
-        # Logout Button (moved below Send SMS)
-        tk.Button(self.root, text="Logout", command=self.create_login_screen, font=("Arial", 12, "bold"), bg="#F44336",
-                  fg="white", relief="solid", width=20).pack(pady=20)
+        self.short_url_button = ttk.Button(url_frame, text='Shorten URL', command=self.short_url)
+        self.short_url_button.pack(fill='x', pady=6)
+
+        # Simulated SMS section (local only)
+        sms_frame = ttk.LabelFrame(controls, text='SMS (Simulated)')
+        sms_frame.pack(fill='x', pady=6)
+
+        self.phone_entry = ttk.Entry(sms_frame)
+        self.phone_entry.pack(fill='x', pady=6)
+
+        self.sms_button = ttk.Button(sms_frame, text='Send SMS', command=self.send_sms_gui)
+        self.sms_button.pack(fill='x', pady=6)
+
+        # Logout
+        logout = ttk.Button(controls, text='Logout', command=self.create_login_screen)
+        logout.pack(side='bottom', fill='x', pady=(12, 0))
+
+        # Apply some style customizations for a cleaner look
+        try:
+            self.style.configure('Card.TFrame', background='#F7F9FC')
+            self.style.configure('Primary.TButton', foreground='#FFFFFF', background='#4CAF50')
+        except Exception:
+            pass
 
     # ------------------------
     # GENERATE FAKE DATA
@@ -212,24 +257,25 @@ class FakeDataApp:
             self.output_box.insert(tk.END, f"Shortened URL: {shortened}\n")
 
     # ------------------------
-    # SEND SMS FUNCTION
+    # SEND SIMULATED SMS
     # ------------------------
     def send_sms_gui(self):
         phone_number = self.phone_entry.get()
         message = "This is a test SMS message from the Fake Data Generator app."
-        send_sms(phone_number, message)
+        simulate_sms(phone_number, message)
 
     # ------------------------
     # HELPER: CLEAR SCREEN
     # ------------------------
     def clear_screen(self):
-        for widget in self.root.winfo_children():
+        for widget in self.container.winfo_children():
             widget.destroy()
 
 
 # ----------------------------
 # RUN THE APP
 # ----------------------------
-root = tk.Tk()
-app = FakeDataApp(root)
-root.mainloop()
+if __name__ == '__main__':
+    root = tk.Tk()
+    app = FakeDataApp(root)
+    root.mainloop()
